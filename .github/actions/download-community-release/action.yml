@@ -1,0 +1,31 @@
+name: Download Ant Media Server Community
+description: Download the Community ZIP from the latest Ant Media Server release
+runs:
+  using: composite
+  steps:
+    - name: Fetch and download the latest Community ZIP
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        release_api=https://api.github.com/repos/ant-media/Ant-Media-Server/releases/latest
+        if ! release_json=$(curl -fsS --retry 3 --max-time 30 \
+          -H "Authorization: Bearer $GH_TOKEN" \
+          -H 'Accept: application/vnd.github+json' "$release_api"); then
+          echo "::error::Failed to fetch the latest Ant Media Server release from $release_api."
+          exit 1
+        fi
+
+        download_url=$(printf '%s\n' "$release_json" \
+          | grep '"browser_download_url"' | cut -d '"' -f 4 \
+          | grep -E '^https://github\.com/ant-media/Ant-Media-Server/releases/download/[^/]+/ant-media-server-community(-[^/]+)?\.zip$' || true)
+        if [[ -z "$download_url" || "$download_url" == *$'\n'* ]]; then
+          echo "::error::Expected exactly one Community ZIP in the latest Ant Media Server release."
+          exit 1
+        fi
+
+        echo "Downloading Ant Media Server Community: $download_url"
+        if ! curl -fsSL --retry 3 -o ant-media-server-community.zip "$download_url"; then
+          echo "::error::Failed to download the Ant Media Server Community ZIP."
+          exit 1
+        fi
